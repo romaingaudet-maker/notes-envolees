@@ -568,9 +568,25 @@
       <p class="d-act">
         ${me ? '' : `<button type="button" class="btn ghost" data-act="mine" data-id="${esc(s.id)}">C’est moi : ne plus afficher</button>`}
         ${defiBtn(s)}
+        <button type="button" class="btn ghost" data-act="reprise" data-id="${esc(s.id)}">Lien de reprise</button>
         <button type="button" class="btn danger" data-act="delete" data-id="${esc(s.id)}">Effacer ses données</button>
       </p>
+      <div class="d-reprise" hidden></div>
     </div>`;
+  }
+
+  /* Le lien de reprise : quand le navigateur de l'élève a tout effacé (Safari le fait), ce lien, ouvert sur son
+     appareil, y remet ce que le suivi a gardé (src/app.js, REPRISE) : son identifiant (ses parties continuent cette
+     fiche), son prénom, son instrument, son mode de jeu, ses meilleures étoiles et son Défi. */
+  function repriseUrl(s) {
+    const e = {};
+    LIB.forEach((song) => [1, 2].forEach((lv) => { const b = best(s, song.id, lv); if (b) e[lv === 2 ? song.id + '@2' : song.id] = b; }));
+    const row = DEFI.get(s.id), d = s.defi || (row ? { n: row.comptines, e: row.essais, pos: null, dep: 0, pub: !!row.publier } : null);
+    const r = { v: 1, i: s.id, p: s.prenom, n: s.lastInst || mainInst(s), j: s.jeu || undefined, e };
+    if (d) { r.d = { b: d.n, e: d.e, pos: d.pos == null ? 0 : d.pos, dep: d.dep }; if (d.pub && !(row && row.masque)) r.a = 1; }
+    const bytes = new TextEncoder().encode(JSON.stringify(r));
+    const b64 = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return new URL('./', location.href).href + '#reprise=' + b64;
   }
 
   const levelSwitch = () => `<div class="seg" role="radiogroup" aria-label="Niveau">${[1, 2].map((v) => `<button type="button" role="radio" data-act="level" data-v="${v}" aria-checked="${v === LEVEL}">Niveau ${v}</button>`).join('')}</div>`;
@@ -702,6 +718,22 @@
     const act = b.dataset.act, id = b.dataset.id;
     if (act === 'reload') load(false);
     else if (act === 'level') { LEVEL = +b.dataset.v === 2 ? 2 : 1; render(); }
+    else if (act === 'reprise') {
+      const s = students(EVENTS.filter((e) => e.eleve === id))[0], box = b.closest('.detail').querySelector('.d-reprise');
+      if (!s || !box) return;
+      const url = repriseUrl(s), who = s.prenom || 'l’élève';
+      box.hidden = false;
+      box.innerHTML = `<p>Si le navigateur de ${esc(who)} a tout effacé, ouvre ce lien <b>sur son appareil</b>, dans le navigateur qui sert à jouer : ses étoiles, son Défi et son prénom reviennent (rien de ce qui a été gagné depuis n’est perdu).</p>
+        <p class="d-reprise-l"><input type="text" readonly value="${esc(url)}" aria-label="Lien de reprise"><button type="button" class="btn" data-act="reprise-copier">Copier</button></p>`;
+      const input = box.querySelector('input');
+      input.focus(); input.select();
+    }
+    else if (act === 'reprise-copier') {
+      const input = b.parentElement.querySelector('input');
+      let ok = false;
+      try { await navigator.clipboard.writeText(input.value); ok = true; } catch (e) { input.select(); try { ok = document.execCommand('copy'); } catch (e2) { /* sélectionné : à copier à la main */ } }
+      b.textContent = ok ? 'Copié' : 'Sélectionné';
+    }
     else if (act === 'defi-masque') {
       b.disabled = true;
       try { await defiMask(id, b.dataset.v === '1'); render(); } catch (e) { b.disabled = false; alert('Ça n’a pas marché. Vérifie ta connexion et réessaie.'); }

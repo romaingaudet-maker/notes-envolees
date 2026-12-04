@@ -159,6 +159,11 @@ h3.sub { font-size: 15px; font-weight: 650; padding: 18px 16px 6px; border-top: 
 .d-meta { font-size: 13px; color: var(--ink-2); margin-bottom: 6px; }
 .d-act { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; }
 .d-act .btn { font-size: 13px; padding: 5px 12px; }
+.d-reprise { margin-top: 10px; font-size: 13px; }
+.d-reprise p { margin: 0 0 6px; }
+.d-reprise-l { display: flex; gap: 8px; align-items: center; }
+.d-reprise-l input { flex: 1; min-width: 0; font: inherit; font-size: 12px; padding: 5px 8px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; opacity: .85; }
+.d-reprise-l .btn { font-size: 13px; padding: 5px 12px; }
 
 /* tableaux */
 .tbl { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }

@@ -22367,6 +22367,50 @@ window.Laine = Object.assign(window.Laine || {}, { Engine, SCENES, KIT, FPS });
      vert, haut à droite) ; le point tourne avec l'écart à la note (±50 cents → ±60°, la zone verte : ±15 cents). */
   const GAUGE = '<svg class="pu-gauge" viewBox="0 0 156 156" aria-hidden="true"><path class="g-trk" d="M17.38 43A70 70 0 0 1 138.62 43"/><path class="g-ok" d="M56.37 11.43A70 70 0 0 1 99.63 11.43"/><g class="needle off" id="needle"><circle cx="78" cy="8" r="6"/></g></svg>';
 
+  /* ---------------- lien de reprise ----------------
+     Safari (et d'autres) peut effacer le stockage du site : prénom, étoiles, Défi, tout part. La page de suivi du
+     professeur fabrique alors un lien « …#reprise=… » avec ce que le suivi a gardé de l'élève. Ouvert sur l'appareil,
+     il remet ces progrès en place avant que la page ne lise son stockage, après une question : l'identifiant du suivi
+     (ses parties continuent la même fiche), le prénom et l'instrument s'ils manquent, les meilleures étoiles de chaque
+     comptine, et le Défi s'il vaut mieux que celui de l'appareil. Rien n'est jamais retiré. */
+  const REPRISE = (() => {
+    const m = /^#reprise=([A-Za-z0-9_-]{8,6000})$/.exec(location.hash || '');
+    if (!m) return null;
+    const clear = () => { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; } };
+    let r;
+    try {
+      const b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+      r = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, (c) => c.charCodeAt(0))));
+    } catch (e) { clear(); return null; }
+    clear();
+    if (!r || typeof r !== 'object' || r.v !== 1) return null;
+    const NS = window.NE_NS || '', int = (x, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : 0);
+    const prenom = String(r.p || '').replace(/[^\p{L}\p{M}' \-’]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    const qui = prenom ? `de ${prenom}` : 'de cet élève';
+    if (!confirm(`Remettre sur cet appareil les progrès ${qui} (étoiles, Défi${prenom ? ', prénom' : ''}) ? Ceux déjà gagnés ici sont gardés.`)) return null;
+    const read = (k) => { try { const v = JSON.parse(localStorage.getItem(NS + k) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
+    const write = (k, v) => { try { localStorage.setItem(NS + k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } };
+    if (typeof r.i === 'string' && /^[a-z0-9]{6,32}$/.test(r.i)) write('notes-envolees-id', r.i);
+    const set = read('notes-envolees-reglages') || { mode: 'mic', inst: 'none', level: 1, play: 'phrases', prenom: '', choisi: false };
+    if (prenom && !String(set.prenom || '').trim()) set.prenom = prenom;
+    if (INSTS[r.n] && (!set.choisi || !INSTS[set.inst] || set.inst === 'none')) { set.inst = r.n; set.choisi = true; }
+    if (['aventure', 'decouverte', 'defi'].includes(r.j) && !set.jeu) set.jeu = r.j;
+    if (r.a === 1) set.affiche = true;
+    write('notes-envolees-reglages', set);
+    const rec = read('notes-envolees-etoiles') || {}, ids = new Set(LIB.map((s) => s.id));
+    Object.entries(r.e && typeof r.e === 'object' ? r.e : {}).forEach(([k, v]) => {
+      if (ids.has(k.replace(/@2$/, '')) && int(v, 3) > (+rec[k] || 0)) rec[k] = int(v, 3);
+    });
+    write('notes-envolees-etoiles', rec);
+    const d = r.d && typeof r.d === 'object' ? r.d : null, cur = read('notes-envolees-defi');
+    const had = cur && cur.v === 2 ? cur : { v: 2, pos: 0, best: 0, departs: 1, bestDeparts: 0, last: null };
+    if (d) {
+      const best = int(d.b, LIB.length), departs = Math.max(1, int(d.dep, 1e6)), pos = Math.min(int(d.pos, LIB.length), best);
+      if (best > (+had.best || 0)) write('notes-envolees-defi', { v: 2, pos, best, departs: Math.max(departs, int(d.e, 1e6) || 1), bestDeparts: Math.max(1, int(d.e, 1e6)), last: null });
+    }
+    return { prenom }; // le Défi remis en place repart au suivi avec l'accueil (defiSynced)
+  })();
+
   /* ---------------- réglages et étoiles (sur cet appareil) ---------------- */
   // préfixe NE_NS : la version de qualification garde ses réglages et ses étoiles à part
   const SET_KEY = (window.NE_NS || '') + 'notes-envolees-reglages', REC_KEY = (window.NE_NS || '') + 'notes-envolees-etoiles';
