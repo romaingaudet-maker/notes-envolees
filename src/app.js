@@ -1248,14 +1248,17 @@
       </section>
       <section class="pupitre" aria-label="À toi" data-band="repos">
         <div class="pu-top">
-          ${DEFI ? '<p class="pu-first pu-defi" id="pu-defi"></p>' : `<div class="pu-first pu-lvrow">
-            <div class="seg seg-level" role="radiogroup" aria-label="Niveau">
-              <button type="button" role="radio" data-level="1" aria-checked="${!lv2}" aria-label="Niveau 1 : les notes"><b class="lv">1</b><span class="lg">Les notes</span><span class="sh">Notes</span></button>
-              <button type="button" role="radio" data-level="2" aria-checked="${lv2}" aria-label="Niveau 2 : notes et rythme"><b class="lv">2</b><span class="lg">Notes et rythme</span><span class="sh">+${NB}rythme</span></button>
+          ${DEFI ? `<p class="pu-first pu-defi" id="pu-defi"></p>
+          <p class="hint" id="hint" aria-live="polite" hidden></p>` : `<div class="pu-lvrow">
+            <div class="pu-say">
+              <div class="pu-first seg seg-level" role="radiogroup" aria-label="Niveau">
+                <button type="button" role="radio" data-level="1" aria-checked="${!lv2}" aria-label="Niveau 1 : les notes"><b class="lv">1</b><span class="lg">Les notes</span><span class="sh">Notes</span></button>
+                <button type="button" role="radio" data-level="2" aria-checked="${lv2}" aria-label="Niveau 2 : notes et rythme"><b class="lv">2</b><span class="lg">Notes et rythme</span><span class="sh">+${NB}rythme</span></button>
+              </div>
+              <p class="hint" id="hint" aria-live="polite" hidden></p>
             </div>
             <div class="seg seg-speed" id="speed" role="radiogroup" aria-label="Vitesse">${SPEED_UI.map((sp, k) => `<button type="button" role="radio" data-speed="${k}" aria-checked="${k === G.speed}" aria-label="${sp.aria}" title="${sp.aria}">${sp.icon}</button>`).join('')}</div>
           </div>`}
-          <p class="hint" id="hint" aria-live="polite" hidden></p>
         </div>
         <div class="pu-row">
           <div class="pu-slot">
@@ -1298,7 +1301,7 @@
       card: app.querySelector('.card'),
       done: app.querySelector('#done'),
       pu: app.querySelector('.pupitre'),
-      seg: app.querySelector('.pu-top .pu-first'), // le niveau (et la vitesse) ; en Défi, où en est le Défi de cette comptine
+      seg: app.querySelector('.pu-top .pu-first'), // le niveau ; en Défi, où en est le Défi de cette comptine
       speedSeg: app.querySelector('#speed'), // la vitesse, au bout de la ligne du niveau (pas en Défi)
       listen: app.querySelector('#b-ecoute'), // « Écouter », à côté du grand rond : écouter, sans jouer (pas en Défi)
       listenT: app.querySelector('#ec-t'),
@@ -1389,7 +1392,8 @@
     const ear = st === 'jeu' || st === 'cal';
     el.bGo.hidden = ear;
     el.ear.hidden = !ear;
-    // en haut, hors du jeu : le niveau, qu'on peut changer à tout moment (en Défi, où en est le Défi) ; un message à lire
+    // en haut, hors du jeu : le niveau, qu'on peut changer à tout moment (en Défi, où en est le Défi) ; la vitesse, au
+    // bout de la ligne, reste toujours là (elle compte pour la prochaine écoute ou le prochain essai) ; un message à lire
     // (le bilan d'un essai…) y prend sa place quelques secondes (flashTop), puis le niveau revient ; pendant que la
     // page fait entendre la phrase suivante, après une phrase réussie, « Écoute la phrase n… »
     const seg = (st === 'repos' || st === 'apres') && !(G.flashUntil > performance.now()) && !(G.playing && (G.playing.auto || (G.playing.ci && !G.playing.heard)));
@@ -1503,13 +1507,17 @@
     void h.offsetWidth;
     h.classList.add('pop');
   }
-  // une consigne en gros (« Joue ! », l'invitation à chanter) qui ne tient pas sur la ligne du haut, sur un téléphone
-  // étroit : un peu plus petite, sur une ligne (mesurée quand elle est à l'écran)
+  // ce que dit la page tient dans la ligne du haut, à côté de la vitesse (mesuré quand c'est à l'écran) : une consigne
+  // en gros (« Joue ! ») un peu plus petite, sur une ligne ; une phrase trop longue sur un téléphone étroit, plus
+  // petite (fit), jusqu'à trois lignes (fit2)
   function fitHint() {
     const h = el.hint;
     if (!h) return;
-    h.classList.remove('fit');
-    if (!h.hidden && h.classList.contains('go') && h.scrollHeight > h.clientHeight + 1) h.classList.add('fit');
+    h.classList.remove('fit', 'fit2');
+    if (h.hidden) return;
+    const over = () => h.scrollHeight > h.clientHeight + 1 || h.scrollWidth > h.clientWidth + 1;
+    if (over()) h.classList.add('fit');
+    if (!h.classList.contains('go') && over()) h.classList.add('fit2');
   }
 
   function cursorHint() {
@@ -2888,7 +2896,7 @@
         retrigger(b, 'pop');
       });
     });
-    el.seg.querySelectorAll('.seg-level [role="radio"]').forEach((b) => b.addEventListener('click', () => {
+    el.seg.querySelectorAll('[data-level]').forEach((b) => b.addEventListener('click', () => {
       if (+b.dataset.level !== G.level) setLevel(+b.dataset.level);
     }));
     if (el.speedSeg) el.speedSeg.querySelectorAll('[data-speed]').forEach((b) => b.addEventListener('click', () => { G.acts++; setSpeed(+b.dataset.speed); }));
